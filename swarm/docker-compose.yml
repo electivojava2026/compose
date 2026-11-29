@@ -1,0 +1,103 @@
+# Stack de Docker Swarm de EventPass (los 4 microservicios).
+# Se despliega con ./swarm/deploy.sh (ver swarm/README.md).
+#
+# - "build:" lo ignora docker stack deploy; solo se usa para construir las imágenes en local (deploy.sh --local).
+# - La base de datos es RDS (DB_HOST) o, si no se define DB_HOST, el servicio postgres de docker-compose.db.yml.
+#
+# Variables (valor por defecto):
+#   REGISTRY     ghcr.io/electivojava2026   registro de donde los nodos descargan las imágenes
+#   TAG          latest                      etiqueta de las imágenes (los pipelines publican latest y el sha del commit)
+#   DB_HOST      postgres                    endpoint de RDS
+#   DB_USERNAME  eventpass                   usuario de la base
+
+# Configuración común de los microservicios Spring Boot
+x-spring-env: &spring-env
+  SPRING_DOCKER_COMPOSE_ENABLED: "false"
+  SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-eventpass}
+  # Spring lee cada archivo de /run/secrets como una propiedad: ahí llega spring.datasource.password
+  SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/
+
+x-db-secret: &db-secret
+  - source: db_password
+    target: spring.datasource.password
+
+# Política de despliegue común
+x-deploy: &deploy
+  replicas: 2                  # 2 réplicas por servicio: si una cae (o su nodo), la otra sigue atendiendo
+  update_config:
+    parallelism: 1             # actualiza de a una réplica
+    order: start-first         # levanta la nueva y espera su HEALTHCHECK antes de bajar la vieja: sin cortes
+    delay: 10s
+    monitor: 30s
+    failure_action: rollback   # si la versión nueva no queda healthy, vuelve sola a la anterior
+  rollback_config:
+    parallelism: 1
+    order: start-first
+  restart_policy:
+    condition: on-failure      # reinicia réplicas caídas (por ejemplo, si la base aún no está lista)
+    delay: 10s
+  resources:
+    limits:
+      memory: 512M             # la JVM usa hasta 75 % de esto (MaxRAMPercentage en el Dockerfile)
+    reservations:
+      memory: 256M             # el scheduler solo coloca la réplica en un nodo con esta memoria libre
+
+services:
+  ms-auth:
+    image: ${REGISTRY:-ghcr.io/electivojava2026}/ms-auth:${TAG:-latest}
+    build: ../ms-auth
+    ports:
+      - "8081:8080"
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:-postgres}:5432/db_auth
+    secrets: *db-secret
+    networks: [eventpass]
+    deploy: *deploy
+
+  ms-eventos:
+    image: ${REGISTRY:-ghcr.io/electivojava2026}/ms-eventos:${TAG:-latest}
+    build: ../ms-eventos
+    ports:
+      - "8082:8080"
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:-postgres}:5432/db_eventos
+    secrets: *db-secret
+    networks: [eventpass]
+    deploy: *deploy
+
+  ms-ordenes:
+    image: ${REGISTRY:-ghcr.io/electivojava2026}/ms-ordenes:${TAG:-latest}
+    build: ../ms-ordenes
+    ports:
+      - "8083:8080"
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:-postgres}:5432/db_ordenes
+      # Nombre del servicio en la red overlay: Swarm reparte las llamadas entre todas sus réplicas
+      EVENTOS_URL: http://ms-eventos:8080
+      TICKETS_URL: http://ms-tickets:8080
+    secrets: *db-secret
+    networks: [eventpass]
+    deploy: *deploy
+
+  ms-tickets:
+    image: ${REGISTRY:-ghcr.io/electivojava2026}/ms-tickets:${TAG:-latest}
+    build: ../ms-tickets
+    ports:
+      - "8084:8080"
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:-postgres}:5432/db_tickets
+    secrets: *db-secret
+    networks: [eventpass]
+    deploy: *deploy
+
+networks:
+  eventpass:
+    driver: overlay   # red privada que abarca todos los nodos del clúster
+
+secrets:
+  db_password:
+    external: true    # lo crea deploy.sh la primera vez; Swarm lo guarda cifrado y solo lo monta en las réplicas

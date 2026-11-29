@@ -1,0 +1,43 @@
+# PostgreSQL dentro del clúster, para cuando no se usa RDS (por ejemplo, la demo local).
+# deploy.sh lo agrega automáticamente si no se define DB_HOST.
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-eventpass}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    configs:
+      # Crea db_auth, db_eventos, db_ordenes y db_tickets la primera vez
+      - source: init_db
+        target: /docker-entrypoint-initdb.d/init-db.sh
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [eventpass]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager   # el volumen con los datos vive en ese nodo; la base no se mueve entre nodos
+      restart_policy:
+        condition: on-failure
+
+configs:
+  init_db:
+    file: ../init-db.sh
+
+volumes:
+  pgdata:
+
+networks:
+  eventpass:
+    driver: overlay
+
+secrets:
+  db_password:
+    external: true

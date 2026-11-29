@@ -49,3 +49,16 @@ Los pipelines leen secretos **de la organización** `electivojava2026`, así los
 
 El JWT usa el secreto por defecto de cada `application.properties` y el registro de imágenes usa el `GITHUB_TOKEN` del pipeline, así que no necesitan secretos.
 Si cambia la IP pública de una EC2 (al detenerla e iniciarla), actualizar su secreto `EC2_*` o asignarle una Elastic IP.
+
+## Docker Swarm
+
+Los 4 microservicios como servicios distribuidos en un clúster Swarm (2 réplicas por servicio, red overlay, actualizaciones sin corte):
+
+    ./swarm/init-manager.sh <ip-privada>   # en el primer manager; imprime los comandos para unir workers y managers
+    ./swarm/deploy.sh                      # despliega el stack "eventpass" (o --local en un clúster de un nodo)
+
+Cómo añadir nodos manager y worker, desplegar, escalar, actualizar y las decisiones de diseño: [swarm/README.md](swarm/README.md).
+
+## Video
+
+Guion de la presentación, sección por sección según la pauta: [VIDEO.md](VIDEO.md).
