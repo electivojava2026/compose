@@ -58,3 +58,7 @@ Los 4 microservicios como servicios distribuidos en un clúster Swarm (2 réplic
     ./swarm/deploy.sh                      # despliega el stack "eventpass" (o --local en un clúster de un nodo)
 
 Cómo añadir nodos manager y worker, desplegar, escalar, actualizar y las decisiones de diseño: [swarm/README.md](swarm/README.md).
+
+## Video
+
+Guion de la presentación, sección por sección según la pauta: [VIDEO.md](VIDEO.md).
