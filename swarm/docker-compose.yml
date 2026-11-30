@@ -9,6 +9,8 @@
 #   TAG          latest                      etiqueta de las imágenes (los pipelines publican latest y el sha del commit)
 #   DB_HOST      postgres                    endpoint de RDS
 #   DB_USERNAME  eventpass                   usuario de la base
+#   APP_SQS_ENABLED  false                   true para que ms-ordenes publique en SQS
+#   SQS_QUEUE_URL    (vacío)                 URL de la cola de órdenes
 
 # Configuración común de los microservicios Spring Boot
 x-spring-env: &spring-env
@@ -78,6 +80,9 @@ services:
       # Nombre del servicio en la red overlay: Swarm reparte las llamadas entre todas sus réplicas
       EVENTOS_URL: http://ms-eventos:8080
       TICKETS_URL: http://ms-tickets:8080
+      APP_SQS_ENABLED: ${APP_SQS_ENABLED:-false}
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL:-}
+      AWS_REGION: us-east-1
     secrets: *db-secret
     networks: [eventpass]
     deploy: *deploy
