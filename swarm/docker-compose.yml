@@ -15,6 +15,7 @@
 # Configuración común de los microservicios Spring Boot
 x-spring-env: &spring-env
   SPRING_DOCKER_COMPOSE_ENABLED: "false"
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "4"
   SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-eventpass}
   # Spring lee cada archivo de /run/secrets como una propiedad: ahí llega spring.datasource.password
   SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/

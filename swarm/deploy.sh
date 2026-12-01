@@ -55,7 +55,7 @@ else
 fi
 
 # 4) Despliegue. --with-registry-auth reenvía el login de GHCR de este manager a los nodos
-docker stack deploy "${files[@]}" --with-registry-auth --resolve-image "$resolve" --detach=true "$STACK"
+docker stack deploy "${files[@]}" --with-registry-auth --resolve-image "$resolve" "$STACK"
 
 echo
 echo "Seguir el estado con:  docker stack services $STACK"
